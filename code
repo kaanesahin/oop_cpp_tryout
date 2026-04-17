@@ -1,0 +1,332 @@
+#include <iostream>
+#include <string>
+#include <exception>
+#include <vector>
+#include <fstream>
+using namespace std;
+
+class IntrusionException: public exception{
+
+
+    public:
+        virtual const char* what()const noexcept{
+
+
+            return "Error** Intrusion error occured." ;
+        }
+
+};
+class LogBuffer{
+
+    private:
+        string* logs;
+        int capacity;
+        int currentSize;
+    public:
+        LogBuffer(int cap): capacity(cap), currentSize(0){
+
+            logs = new string[cap];
+
+        }   
+        LogBuffer(LogBuffer& other): capacity(other.capacity){
+
+            logs = new string[capacity];
+            for(int i = 0 ; i < capacity ; i++){
+
+                logs[i] = other.logs[i];
+
+            }
+        }
+        void addLog(string message){
+
+            
+            if(currentSize < capacity){
+
+                logs[currentSize] = message;
+                currentSize++;
+            }
+            else{
+
+                cout << "Buffer is full" << endl;
+            }
+        }
+
+        ~LogBuffer(){
+
+            delete [] logs;
+        }
+        LogBuffer& operator=(LogBuffer& other){
+
+            if(this == &other){
+
+                return *this;
+            }
+
+            delete [] logs;
+            capacity = other.capacity;
+
+            logs = new string[capacity];
+            for(int i = 0; i < capacity ; i++){
+
+                logs[i] = other.logs[i];
+            }
+            return *this;
+        }   
+
+        friend ostream& operator<<(ostream& out ,const LogBuffer& other);
+};
+
+ostream& operator<<(ostream& out, const LogBuffer& other){
+
+    out << "--- ALL LOGS ----" << endl;
+    for(int i = 0; i < other.currentSize; i++){
+
+        cout << other.logs[i] << endl;
+    }
+
+    
+    return out;
+}
+
+class SecurityNode{
+
+    protected:
+        string nodeName;
+        vector<string> allowedIPs;
+        LogBuffer* locallogs;
+    public:
+        SecurityNode(string nN, int cap): nodeName(nN){
+
+            locallogs = new LogBuffer(cap);
+        }
+        
+        virtual ~SecurityNode(){
+
+            delete locallogs;
+        }
+        void addTrustedIP(string ip){
+
+
+            allowedIPs.push_back(ip);
+            cout << "ip has added! " << endl;
+        }
+
+        string getName(){return nodeName;}
+
+        LogBuffer* getLogs(){ return locallogs;}
+        virtual void scanTraffic(string ip) = 0;
+
+};
+
+class Firewall:public SecurityNode{
+
+    public:
+
+        Firewall(string nN, int lb): SecurityNode(nN, lb){}
+        void scanTraffic(string ip){
+
+            int count;
+            for(int i = 0; i < allowedIPs.size() ; i++){
+
+                if( ip == allowedIPs[i]){
+
+                    cout << "Firewall: " << nodeName << ": Access granted to " << ip << endl;
+
+                    locallogs->addLog("Allowed"+ip);
+                    cout << "Allowed " << ip << " added to logs!" << endl;
+                }
+
+                count++;
+            }
+            if(count == allowedIPs.size()){
+
+                throw IntrusionException();
+            }
+            else{
+
+                cout << "Ip has found and saved to logs." << endl;
+            }
+        
+
+        }
+
+
+};
+
+class DataBase: public SecurityNode{
+
+    public:
+        DataBase(string nN , int  lbb): SecurityNode(nN, lbb){}
+        int flag= 0;
+        void scanTraffic(string ip){
+
+   
+        for(int i = 0; i< allowedIPs.size(); i++){
+
+            if(ip == allowedIPs[i]){
+                flag += 1;
+                break;
+            }
+            else{
+
+                flag = 0;
+            }
+        
+        }
+
+        if(ip.find("192.168") == 0){
+
+
+
+            flag +=1;
+        }   
+
+
+        if(flag == 2){
+
+
+        cout << "Database: " << ip << " Query processing for " << ip << "." << endl;    
+        
+        locallogs->addLog("Query" + ip);
+    }
+    else{
+
+        throw IntrusionException();
+    }
+
+
+    }
+
+};
+
+
+template <typename T>
+
+class DataPacket{
+
+    private:
+        T payload;
+        int encryptionLevel;
+    public:
+        DataPacket(T pay, int eL): payload(pay), encryptionLevel(eL){}
+
+        DataPacket<T> operator+(const DataPacket<T>& other){
+
+
+            return DataPacket<T>(this->payload + other.payload , this->encryptionLevel + other.encryptionLevel);
+
+        }
+
+        bool operator==(const DataPacket<T> other){
+
+
+            return (this->payload >= other.payload);
+        }
+
+        void print(){
+
+            cout << "Payload: " << payload << " , Encyription level: " << encryptionLevel << endl;
+        }
+
+};
+int main(){
+
+    vector<SecurityNode*> grid;
+    int num, cap;
+    string name , type;
+    int ind , ipadd, testip;
+
+
+
+
+    cout << "---- SYBER SECURITY GRID MENU----<\n" << endl;
+    while(true){
+
+       cout << "1.Deploy Node \n2.Configure Access \n3. Simulate traffic \n4. Data Transfer \n5. Save system logs \n6. Exit. \n Enter: ";
+       cin>> num;
+
+
+       if(num == 6){
+
+            for(int i = 0; i <grid.size(); i++){
+
+                delete grid[i];
+            }
+            cout << "All datas has been removed. You exitted the system." << endl;
+        break;
+
+       }
+       if(num == 1){
+
+            cout << "Enter Type (Firewall / Database):" ;
+            cin >> type;
+            cout << "Enter the name of node: ";
+            cin >> name; 
+            cout << "Enter the capacity: " ;    
+            cin >> cap;
+
+            if(type == "Firewall"){
+
+                grid.push_back(new Firewall(name, cap));
+
+
+            }
+            if(type == "Database"){
+
+                grid.push_back(new DataBase(name , cap));
+            }
+       }
+       if(num == 2){
+
+            cout<< "Enter a node index and ip address:";
+            cin >> ind >> ipadd;
+
+            grid[ind]->addTrustedIP(to_string(ipadd));
+
+       }
+       if(num == 3){
+
+            cout << "Enter an id: ";
+            cin >> testip;
+
+            try{
+
+                for(int i =0 ; i < grid.size(); i++){
+
+                    grid[i]->scanTraffic(to_string(testip));
+                }
+            }
+            catch(exception& e){
+
+                e.what();
+            }
+
+       }
+       if(num == 4){
+
+            ofstream writeFile;
+
+            writeFile.open("system_security_log.txt");
+
+            if(writeFile.is_open()){
+
+            for(int i = 0; i <grid.size(); i++){
+
+
+                writeFile << grid[i] << endl;
+
+
+            }
+        }
+    }
+
+
+
+
+
+    }
+
+
+
+    return 0;
+}
